@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class NotificationRelayService extends NotificationListenerService {
     static final ConcurrentHashMap<String,PendingIntent> ACTIONS=new ConcurrentHashMap<>();
-    static void open(String key){ PendingIntent p=ACTIONS.get(key); if(p!=null)try{p.send();}catch(Exception ignored){} }
+    static boolean open(String key){ PendingIntent p=ACTIONS.get(key); if(p==null)return false; try{p.send();return true;}catch(Exception ignored){return false;} }
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         if(sbn==null||sbn.getNotification()==null)return;
         if(getPackageName().equals(sbn.getPackageName()))return;
