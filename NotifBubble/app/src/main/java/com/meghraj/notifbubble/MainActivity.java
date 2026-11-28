@@ -17,12 +17,12 @@ public class MainActivity extends Activity {
     void build(){
         root=new LinearLayout(this);root.setOrientation(1);root.setPadding(24,24,24,24);root.setBackgroundColor(Color.WHITE);
         TextView title=new TextView(this);title.setText("NotifBubble");title.setTextSize(26);title.setTextColor(Color.BLACK);root.addView(title);
-        TextView desc=new TextView(this);desc.setText("Choose apps. Their notification icons appear in the floating bubble. Tap to activate the notification; long-press to move the bubble.");desc.setTextSize(15);desc.setTextColor(Color.DKGRAY);desc.setPadding(0,12,0,12);root.addView(desc);
+        TextView desc=new TextView(this);desc.setText("Choose apps to watch. Tap the bubble to activate its notification. Hold it until move mode appears, then drag to reposition. Set its size below.");desc.setTextSize(15);desc.setTextColor(Color.DKGRAY);desc.setPadding(0,12,0,12);root.addView(desc);
         Button access=new Button(this);access.setText("Enable notification access");access.setOnClickListener(v->startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));root.addView(access);
         Button overlay=new Button(this);overlay.setText("Allow display over other apps");overlay.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this))startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));});root.addView(overlay);
         Button start=new Button(this);start.setText("Show / refresh bubble");start.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Allow overlay permission first",Toast.LENGTH_SHORT).show();return;}startService(new Intent(this,BubbleService.class));});root.addView(start);
         TextView sizeLabel=new TextView(this);sizeLabel.setTextSize(16);sizeLabel.setTextColor(Color.BLACK);sizeLabel.setPadding(0,12,0,0);root.addView(sizeLabel);
-        SeekBar sizeBar=new SeekBar(this);sizeBar.setMax(96);int current=getSharedPreferences(PREF,0).getInt(SIZE,64);sizeBar.setProgress(current-48);sizeLabel.setText("Bubble size: "+current+" dp");root.addView(sizeBar);
+        SeekBar sizeBar=new SeekBar(this);sizeBar.setMax(132);int current=getSharedPreferences(PREF,0).getInt(SIZE,72);current=Math.max(48,Math.min(180,current));sizeBar.setProgress(current-48);sizeLabel.setText("Bubble size: "+current+" dp");root.addView(sizeBar);
         sizeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int progress,boolean fromUser){int value=progress+48;sizeLabel.setText("Bubble size: "+value+" dp");if(fromUser)getSharedPreferences(PREF,0).edit().putInt(SIZE,value).apply();}
             public void onStartTrackingTouch(SeekBar s){}
