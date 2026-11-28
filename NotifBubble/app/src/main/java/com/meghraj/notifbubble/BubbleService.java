@@ -33,7 +33,7 @@ public class BubbleService extends Service {
         wm.addView(bubble,lp);
     }
     void updateIcon(){if(bubble==null)return;try{Drawable d=getPackageManager().getApplicationIcon(pkg);bubble.setImageDrawable(d);}catch(Exception e){bubble.setImageResource(android.R.drawable.ic_dialog_info);}bubble.setContentDescription("Notification: "+pkg);}
-    void openNotification(){NotificationRelayService.open(key);try{Intent app=getPackageManager().getLaunchIntentForPackage(pkg);if(app!=null){app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(app);}}catch(Exception ignored){}}
+    void openNotification(){if(NotificationRelayService.open(key))return;try{Intent app=getPackageManager().getLaunchIntentForPackage(pkg);if(app!=null){app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(app);}}catch(Exception ignored){}}
     @Override public void onDestroy(){if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}bubble=null;}super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }
