@@ -12,28 +12,47 @@ import android.widget.*;
 public class BubbleService extends Service {
     WindowManager wm; ImageView bubble; WindowManager.LayoutParams lp;
     String pkg="",key="";
+    final Handler handler=new Handler(Looper.getMainLooper());
+    Runnable longPress;
+    boolean dragging=false,moved=false,longPressed=false;
+    float downX,downY; int originX,originY,bubbleSize=64;
     @Override public void onCreate(){super.onCreate();wm=(WindowManager)getSystemService(WINDOW_SERVICE);}
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null){String p=intent.getStringExtra("package"),k=intent.getStringExtra("key");if(p!=null)pkg=p;if(k!=null)key=k;}
         if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
-        if(bubble==null)createBubble();updateIcon();return START_STICKY;
+        bubbleSize=getSharedPreferences(MainActivity.PREF,0).getInt(MainActivity.SIZE,64);
+        if(bubble==null)createBubble();else{lp.width=bubbleSize;lp.height=bubbleSize;wm.updateViewLayout(bubble,lp);}
+        updateIcon();return START_STICKY;
     }
     void createBubble(){
-        bubble=new ImageView(this);bubble.setPadding(10,10,10,10);
+        bubble=new ImageView(this);bubble.setPadding(Math.max(6,bubbleSize/7),Math.max(6,bubbleSize/7),Math.max(6,bubbleSize/7),Math.max(6,bubbleSize/7));
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);bg.setColor(0xff252a34);bg.setStroke(2,0xffe2e6ef);bubble.setBackground(bg);
         bubble.setImageResource(android.R.drawable.ic_dialog_info);
         int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
-        lp=new WindowManager.LayoutParams(64,64,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+        lp=new WindowManager.LayoutParams(bubbleSize,bubbleSize,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
         lp.gravity=Gravity.TOP|Gravity.END;lp.x=24;lp.y=220;
-        bubble.setOnTouchListener(new View.OnTouchListener(){float sx,sy;int ox,oy;boolean moved;
-            public boolean onTouch(View v,MotionEvent e){switch(e.getAction()){
-            case MotionEvent.ACTION_DOWN:sx=e.getRawX();sy=e.getRawY();ox=lp.x;oy=lp.y;moved=false;return true;
-            case MotionEvent.ACTION_MOVE:float dx=e.getRawX()-sx,dy=e.getRawY()-sy;if(Math.abs(dx)+Math.abs(dy)>8)moved=true;lp.x=Math.max(0,ox-(int)dx);lp.y=Math.max(0,oy+(int)dy);wm.updateViewLayout(bubble,lp);return true;
-            case MotionEvent.ACTION_UP:if(!moved)openNotification();return true;}return true;}});
+        bubble.setOnTouchListener((v,e)->{
+            switch(e.getAction()){
+                case MotionEvent.ACTION_DOWN:
+                    downX=e.getRawX();downY=e.getRawY();originX=lp.x;originY=lp.y;moved=false;longPressed=false;dragging=false;
+                    longPress=()->{longPressed=true;dragging=true;};
+                    handler.postDelayed(longPress,ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(!dragging){if(Math.abs(e.getRawX()-downX)>12||Math.abs(e.getRawY()-downY)>12){handler.removeCallbacks(longPress);}return true;}
+                    moved=true;lp.x=Math.max(0,originX-(int)(e.getRawX()-downX));lp.y=Math.max(0,originY+(int)(e.getRawY()-downY));wm.updateViewLayout(bubble,lp);return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    handler.removeCallbacks(longPress);
+                    if(longPressed){dragging=false;Toast.makeText(this,"Bubble position changed",Toast.LENGTH_SHORT).show();}
+                    else if(!moved)openNotification();
+                    return true;
+            }return true;
+        });
         wm.addView(bubble,lp);
     }
     void updateIcon(){if(bubble==null)return;try{Drawable d=getPackageManager().getApplicationIcon(pkg);bubble.setImageDrawable(d);}catch(Exception e){bubble.setImageResource(android.R.drawable.ic_dialog_info);}bubble.setContentDescription("Notification: "+pkg);}
     void openNotification(){if(NotificationRelayService.open(key))return;try{Intent app=getPackageManager().getLaunchIntentForPackage(pkg);if(app!=null){app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(app);}}catch(Exception ignored){}}
-    @Override public void onDestroy(){if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}bubble=null;}super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}bubble=null;}super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }
